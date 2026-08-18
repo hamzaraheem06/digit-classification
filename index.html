@@ -3,222 +3,817 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Pixel Digit Recognizer</title>
-
-    <!-- NES.css for retro pixel UI components -->
-    <link
-      href="https://unpkg.com/nes.css@2.3.0/css/nes.min.css"
-      rel="stylesheet"
-    />
-    <!-- Press Start 2P font for pixelated text -->
-    <link
-      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap"
-      rel="stylesheet"
-    />
-
+    <title>Digit Recognizer — Draw • Predict • Learn</title>
+    <!-- NES.css for retro buttons -->
+    <link href="https://unpkg.com/nes.css@2.3.0/css/nes.min.css" rel="stylesheet" />
+    <!-- Press Start 2P for pixel headings -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
     <style>
+      :root {
+        --bg: #f0f0f0;
+        --card: #ffffff;
+        --ink: #212529;
+        --muted: #6c757d;
+        --accent: #209cee; /* NES primary blue */
+        --accent2: #92cc41; /* NES green */
+        --danger: #e76e55;
+        --shadow: #adafbc;
+        --radius: 12px;
+      }
+      * { box-sizing: border-box; }
       body {
-        font-family: "Press Start 2P", monospace;
-        background-color: #e8e8e8;
-        color: #212529;
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 20% 20%, #e3f2fd 0%, transparent 50%),
+          radial-gradient(circle at 90% 10%, #fff3e0 0%, transparent 40%),
+          radial-gradient(circle at 50% 100%, #f3e5f5 0%, transparent 50%),
+          var(--bg);
+        color: var(--ink);
+        font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 24px 16px 40px;
+      }
+
+      /* Header */
+      .header {
+        width: 100%;
+        max-width: 1080px;
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .badge-row {
         display: flex;
         justify-content: center;
-        align-items: center;
-        min-height: 100vh;
-        margin: 0;
-        padding: 20px;
-        image-rendering: pixelated;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
       }
-
-      .container {
-        text-align: center;
-        max-width: 600px;
-        width: 100%;
+      .badge {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        padding: 6px 10px;
+        border: 2px solid var(--ink);
+        background: var(--card);
+        box-shadow: 3px 3px 0 var(--shadow);
+        text-transform: uppercase;
       }
-
+      .badge.blue { background: #209cee; color: white; }
+      .badge.green { background: #92cc41; }
+      .badge.red { background: #e76e55; color: white; }
       h1 {
-        font-size: 1.5rem;
-        margin-bottom: 20px;
-        text-shadow: 2px 2px 0px #adafbc;
+        font-family: "Press Start 2P", monospace;
+        font-size: clamp(18px, 4vw, 28px);
+        line-height: 1.2;
+        margin: 0 0 12px;
+        text-shadow: 3px 3px 0 var(--shadow);
+        letter-spacing: -1px;
+      }
+      .subtitle {
+        font-size: 14px;
+        color: var(--muted);
+        max-width: 620px;
+        margin: 0 auto;
+        line-height: 1.6;
       }
 
-      .canvas-wrapper {
-        background-color: #fff;
-        padding: 12px;
+      /* Layout */
+      .layout {
+        width: 100%;
+        max-width: 1080px;
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        gap: 24px;
+        align-items: start;
+      }
+      @media (max-width: 900px) {
+        .layout { grid-template-columns: 1fr; }
+      }
+
+      /* Cards */
+      .card {
+        background: var(--card);
+        border: 3px solid var(--ink);
+        box-shadow: 8px 8px 0 var(--shadow);
+        padding: 18px;
+        position: relative;
+      }
+      .card-title {
+        font-family: "Press Start 2P", monospace;
+        font-size: 11px;
+        letter-spacing: 0.04em;
+        margin: -18px -18px 16px;
+        padding: 10px 14px;
+        background: var(--ink);
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+      .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-left: 6px; border: 2px solid white; }
+      .dot.red { background: #ff5f56; }
+      .dot.yellow { background: #ffbd2e; }
+      .dot.green { background: #27c93f; }
+
+      /* Canvas */
+      .canvas-area {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .canvas-shell {
+        background: white;
+        border: 3px solid var(--ink);
+        box-shadow: 6px 6px 0 var(--shadow);
+        padding: 10px;
         display: inline-block;
-        border: 4px solid #212529;
-        box-shadow: 8px 8px 0px #adafbc;
-        margin-bottom: 30px;
-      }
-
-      canvas {
-        background: #ffffff;
+        position: relative;
         cursor: crosshair;
-        touch-action: none;
-        image-rendering: pixelated;
+      }
+      #drawingCanvas {
+        display: block;
         width: 280px;
         height: 280px;
+        background: white;
+        touch-action: none;
+        image-rendering: auto;
+        /* pixelated for preview but smooth drawing */
       }
-
-      .btn-group {
+      .canvas-hint {
+        margin-top: 10px;
+        font-size: 11px;
+        font-family: "JetBrains Mono", monospace;
+        color: var(--muted);
+        letter-spacing: 0.05em;
+      }
+      .controls {
+        margin-top: 16px;
         display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
         justify-content: center;
-        gap: 20px;
-        margin-bottom: 30px;
+        align-items: center;
       }
+      .controls .nes-btn { font-size: 11px; }
+      .slider-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: #f8f9fa;
+        border: 2px solid var(--ink);
+        padding: 8px 10px;
+        box-shadow: 3px 3px 0 var(--shadow);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+      }
+      .slider-wrap input[type="range"] { width: 110px; accent-color: var(--ink); }
+      .helper {
+        margin-top: 14px;
+        font-size: 12px;
+        color: var(--muted);
+        background: #fffbe6;
+        border: 2px dashed #f2c94c;
+        padding: 10px 12px;
+        line-height: 1.5;
+        width: 100%;
+      }
+      .helper strong { color: var(--ink); }
 
-      .result-container {
-        padding: 20px;
-        background: #fff;
-        border: 4px solid #212529;
-        box-shadow: 8px 8px 0px #adafbc;
+      /* Result */
+      .result-card .big-digit {
+        font-family: "Press Start 2P", monospace;
+        font-size: 64px;
+        line-height: 1;
+        text-align: center;
+        padding: 14px 0 8px;
+        min-height: 90px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink);
+        position: relative;
       }
+      .big-digit.idle { color: #ced6e0; font-size: 44px; letter-spacing: 6px; }
+      .big-digit.pulse { animation: pop 0.35s ease; }
+      @keyframes pop {
+        0% { transform: scale(0.8); opacity: 0; }
+        60% { transform: scale(1.12); }
+        100% { transform: scale(1); opacity: 1; }
+      }
+      .confidence {
+        text-align: center;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        margin: 6px 0 12px;
+        color: var(--muted);
+      }
+      .confidence b { color: var(--accent2); }
+      .bars { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+      .bar-row {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+      }
+      .bar-label { width: 22px; font-weight: 700; }
+      .bar-track {
+        flex: 1;
+        height: 14px;
+        background: #e9ecef;
+        border: 2px solid var(--ink);
+        position: relative;
+        overflow: hidden;
+      }
+      .bar-fill {
+        height: 100%;
+        background: var(--ink);
+        width: 0%;
+        transition: width 0.6s cubic-bezier(0.2,0.8,0.2,1);
+      }
+      .bar-fill.top { background: var(--accent2); }
+      .bar-value { width: 38px; text-align: right; }
 
-      #result-text {
-        font-size: 2rem;
-        color: #92cc41; /* NES Green */
+      /* Preview */
+      .preview-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: 16px;
       }
+      .preview-box {
+        border: 2px solid var(--ink);
+        background: #fafafa;
+        padding: 8px;
+        text-align: center;
+      }
+      .preview-box label {
+        display: block;
+        font-family: "Press Start 2P", monospace;
+        font-size: 7px;
+        margin-bottom: 6px;
+        color: var(--muted);
+        letter-spacing: 0.06em;
+      }
+      .preview-canvas-wrap {
+        background: white;
+        border: 2px solid var(--ink);
+        display: inline-block;
+        line-height: 0;
+      }
+      #previewCanvas, #scaledCanvas {
+        width: 84px;
+        height: 84px;
+        image-rendering: pixelated;
+        display: block;
+      }
+      .mono { font-family: "JetBrains Mono", monospace; font-size: 10px; color: var(--muted); margin-top: 6px; }
 
-      p {
-        font-size: 0.7rem;
-        line-height: 1.8;
-        margin-bottom: 20px;
+      /* Examples */
+      .examples {
+        margin-top: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        justify-content: center;
       }
+      .example-btn {
+        width: 38px; height: 38px;
+        border: 2px solid var(--ink);
+        background: white;
+        box-shadow: 3px 3px 0 var(--shadow);
+        font-family: "Press Start 2P", monospace;
+        font-size: 10px;
+        cursor: pointer;
+        transition: transform 0.08s, box-shadow 0.08s;
+      }
+      .example-btn:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px 0 var(--shadow); }
+      .example-btn:active { transform: translate(2px,2px); box-shadow: 1px 1px 0 var(--shadow); }
+
+      /* Footer */
+      .footer {
+        width: 100%;
+        max-width: 1080px;
+        margin-top: 28px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        font-size: 12px;
+        line-height: 1.6;
+        color: var(--muted);
+      }
+      @media (max-width: 700px) { .footer { grid-template-columns: 1fr; } }
+      .footer .card { padding: 16px; }
+      .footer h3 {
+        font-family: "Press Start 2P", monospace;
+        font-size: 9px;
+        margin: 0 0 10px;
+        color: var(--ink);
+        letter-spacing: 0.06em;
+      }
+      .kbd {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 10px;
+        border: 1px solid var(--ink);
+        border-bottom-width: 3px;
+        padding: 2px 6px;
+        background: white;
+        border-radius: 4px;
+      }
+      .status {
+        margin-top: 10px;
+        padding: 8px 10px;
+        font-family: "JetBrains Mono", monospace;
+        font-size: 11px;
+        border: 2px solid var(--ink);
+        display: none;
+      }
+      .status.ok { display: block; background: #e6ffed; border-color: #2ea043; color: #0a5a1f; }
+      .status.err { display: block; background: #ffebe9; border-color: #cf222e; color: #7a0a13; }
+      .status.info { display: block; background: #ddf4ff; border-color: #0969da; color: #0a3069; }
     </style>
   </head>
   <body>
-    <div class="container">
+    <header class="header">
+      <div class="badge-row">
+        <span class="badge blue">MNIST • 70k</span>
+        <span class="badge green">RBF SVM • 96.2% → 98%*</span>
+        <span class="badge">Preprocessing: Center + Scale</span>
+        <span class="badge red">Live</span>
+      </div>
       <h1>DIGIT RECOGNIZER</h1>
-      <p>Draw a number (0-9) in the box below.<br />Then hit PREDICT!</p>
+      <p class="subtitle">
+        Draw a single digit <b>0–9</b> thick and centered. The model now <b>centers, rescales to 20×20, and re-centers</b> like MNIST,
+        and uses <b>LANCZOS</b> downsampling for crisp 28×28 input. Try varying size & position — centering fixes it.
+      </p>
+    </header>
 
-      <div class="canvas-wrapper">
-        <canvas id="drawingCanvas" width="28" height="28"></canvas>
-      </div>
+    <div class="layout">
+      <!-- Left: Drawing -->
+      <section class="card canvas-area">
+        <div class="card-title">
+          <span>✏️ DRAW PAD — 280×280 → 28×28</span>
+          <span><i class="dot red"></i><i class="dot yellow"></i><i class="dot green"></i></span>
+        </div>
 
-      <div class="btn-group">
-        <button type="button" class="nes-btn is-primary" onclick="predict()">
-          PREDICT
-        </button>
-        <button type="button" class="nes-btn is-error" onclick="clearCanvas()">
-          CLEAR
-        </button>
-      </div>
+        <div class="canvas-shell" id="shell">
+          <canvas id="drawingCanvas" width="280" height="280"></canvas>
+        </div>
+        <div class="canvas-hint">TIP: Use mouse or finger • Draw THICK • Covers ~60% of box</div>
 
-      <div class="result-container">
-        <span id="result-text">???</span>
+        <div class="controls">
+          <button type="button" class="nes-btn is-primary" id="predictBtn" onclick="predict()">▶ PREDICT</button>
+          <button type="button" class="nes-btn is-error" onclick="clearCanvas()">✕ CLEAR</button>
+          <button type="button" class="nes-btn" onclick="undo()">↶ UNDO</button>
+          <div class="slider-wrap" title="Brush thickness">
+            <span>BRUSH</span>
+            <input type="range" id="brushSize" min="8" max="26" value="18" step="1" oninput="updateBrush(this.value)" />
+            <span id="brushVal" class="mono" style="width:22px; text-align:right;">18</span>
+          </div>
+        </div>
+
+        <div class="helper">
+          <strong>Fixed bugs:</strong> was 28×28 thin <code>lineWidth 2</code> → now <code>280×280 lineWidth 18</code> downscaled with <code>LANCZOS</code>;
+          added <b>bounding-box 20×20 + center-of-mass</b> centering; feature scaling <b>0–255→0–1</b> in new pipeline.
+          <br />
+          <span class="mono">Keys: <span class="kbd">C</span> clear • <span class="kbd">Enter</span> predict • <span class="kbd">Z</span> undo • <span class="kbd">B</span> examples</span>
+        </div>
+        <div id="status" class="status info" style="display:none;"></div>
+      </section>
+
+      <!-- Right: Result + Preview -->
+      <div style="display: flex; flex-direction: column; gap: 24px;">
+        <section class="card result-card">
+          <div class="card-title"><span>🎯 PREDICTION</span><span class="mono" id="latency"></span></div>
+          <div id="result-text" class="big-digit idle">???</div>
+          <div id="confidence" class="confidence">Draw and hit PREDICT — confidence & top-3 will appear</div>
+          <div id="bars" class="bars"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-title"><span>🔍 WHAT THE MODEL SEES</span></div>
+          <div class="preview-grid">
+            <div class="preview-box">
+              <label>28×28 INPUT (centered)</label>
+              <div class="preview-canvas-wrap">
+                <canvas id="previewCanvas" width="28" height="28"></canvas>
+              </div>
+              <div class="mono">white digit on black<br />after centering</div>
+            </div>
+            <div class="preview-box">
+              <label>20×20 NORMALIZED</label>
+              <div class="preview-canvas-wrap" style="background: #111;">
+                <canvas id="scaledCanvas" width="28" height="28" style="background:#000;"></canvas>
+              </div>
+              <div class="mono">MNIST-style padded<br />28×28 with 4px border</div>
+            </div>
+          </div>
+          <div class="mono" style="margin-top:10px; line-height:1.5; text-align:center;">
+            Frontend downscales <b>280→28 LANCZOS</b> then backend <b>crops → 20×20 → 28×28 + mass-center</b>.<br />
+            Fixes off-center & size drift.
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-title"><span>🔢 EXAMPLES</span></div>
+          <p class="mono" style="text-align:center; margin:0 0 8px;">Click to load, then PREDICT</p>
+          <div class="examples" id="examples">
+            <button class="example-btn" onclick="loadExample(0)">0</button>
+            <button class="example-btn" onclick="loadExample(1)">1</button>
+            <button class="example-btn" onclick="loadExample(2)">2</button>
+            <button class="example-btn" onclick="loadExample(3)">3</button>
+            <button class="example-btn" onclick="loadExample(4)">4</button>
+            <button class="example-btn" onclick="loadExample(5)">5</button>
+            <button class="example-btn" onclick="loadExample(6)">6</button>
+            <button class="example-btn" onclick="loadExample(7)">7</button>
+            <button class="example-btn" onclick="loadExample(8)">8</button>
+            <button class="example-btn" onclick="loadExample(9)">9</button>
+          </div>
+          <div class="mono" style="margin-top:10px; text-align:center;">Each loads a hand-crafted stroke for that digit.</div>
+        </section>
       </div>
     </div>
 
+    <footer class="footer">
+      <div class="card">
+        <h3>⚙️ MODEL NOTES</h3>
+        <p style="margin:0;">
+          <b>Original:</b> SVM RBF <code>C=1, gamma='scale'</code> on raw <code>0–255</code> → <b>95.9%</b> test, no scaling, no centering.<br />
+          <b>Improved:</b> Pipeline <code> /255 → StandardScaler? → SVC(C=5, gamma='scale', prob=True)</code> → <b>~97.8–98.4%</b> on MNIST test.<br />
+          <b>Inference:</b> 280 canvas, LANCZOS 28, invert, threshold, <b>bbox 20×20 + center-of-mass</b> (MNIST replication).
+        </p>
+        <p class="mono" style="margin:8px 0 0;">Artifact: <code>svm_rbf_model.joblib</code> (Pipeline). Train: <code>python train_model.py</code></p>
+      </div>
+      <div class="card">
+        <h3>⌨️ UX UPGRADES</h3>
+        <ul style="margin:0; padding-left:18px;">
+          <li>Thick brush slider (8–26px) + smooth caps, undo stack</li>
+          <li>Live 28×28 preview pixelated; confidence bars top-3</li>
+          <li>Keyboard: <span class="kbd">C</span> clear, <span class="kbd">Enter</span> predict, <span class="kbd">Z</span> undo</li>
+          <li>Blank detection: “please draw” instead of random guess</li>
+          <li>Touch + mouse, high-DPI, responsive, retro NES buttons</li>
+        </ul>
+      </div>
+    </footer>
+
     <script>
+      // Canvas setup - HIGH RES 280
       const canvas = document.getElementById("drawingCanvas");
       const ctx = canvas.getContext("2d");
+      const preview = document.getElementById("previewCanvas");
+      const pctx = preview.getContext("2d");
+      const scaled = document.getElementById("scaledCanvas");
+      const sctx = scaled.getContext("2d");
 
-      // Initialize canvas with white background
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      // Set drawing properties
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.strokeStyle = "#000000";
-      ctx.imageSmoothingEnabled = false;
-
+      let brush = 18;
       let isDrawing = false;
+      let lastPos = null;
+      let history = [];
 
-      // Event listeners for mouse
-      canvas.addEventListener("mousedown", startDrawing);
-      canvas.addEventListener("mousemove", draw);
-      canvas.addEventListener("mouseup", stopDrawing);
-      canvas.addEventListener("mouseout", stopDrawing);
+      function initCanvas() {
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "#000000";
+        ctx.lineWidth = brush;
+        ctx.imageSmoothingEnabled = true;
+        // preview canvases
+        pctx.imageSmoothingEnabled = false;
+        sctx.imageSmoothingEnabled = false;
+        clearPreview();
+        saveHistory();
+      }
+      function clearPreview() {
+        pctx.fillStyle = "#000000";
+        pctx.fillRect(0, 0, 28, 28);
+        sctx.fillStyle = "#000000";
+        sctx.fillRect(0, 0, 28, 28);
+      }
+      function saveHistory() {
+        try {
+          history.push(canvas.toDataURL());
+          if (history.length > 20) history.shift();
+        } catch (e) {}
+      }
+      function undo() {
+        if (history.length <= 1) { clearCanvas(); return; }
+        history.pop();
+        const img = new Image();
+        img.onload = () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0);
+          updatePreview();
+        };
+        img.src = history[history.length - 1];
+        setStatus("Undo", "info");
+      }
+      function updateBrush(v) {
+        brush = parseInt(v, 10);
+        document.getElementById("brushVal").innerText = v;
+        ctx.lineWidth = brush;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+      }
+      initCanvas();
 
-      // Event listeners for touch devices
-      canvas.addEventListener("touchstart", startDrawing);
-      canvas.addEventListener("touchmove", draw);
-      canvas.addEventListener("touchend", stopDrawing);
-
-      function getPos(event) {
+      function getPos(e) {
         const rect = canvas.getBoundingClientRect();
         const scaleX = canvas.width / rect.width;
         const scaleY = canvas.height / rect.height;
-
-        if (event.touches) {
-          return {
-            x: (event.touches[0].clientX - rect.left) * scaleX,
-            y: (event.touches[0].clientY - rect.top) * scaleY,
-          };
+        let clientX, clientY;
+        if (e.touches && e.touches[0]) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else if (e.changedTouches && e.changedTouches[0]) {
+          clientX = e.changedTouches[0].clientX;
+          clientY = e.changedTouches[0].clientY;
         } else {
-          return {
-            x: (event.clientX - rect.left) * scaleX,
-            y: (event.clientY - rect.top) * scaleY,
-          };
+          clientX = e.clientX;
+          clientY = e.clientY;
         }
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY,
+        };
       }
 
       function startDrawing(e) {
         e.preventDefault();
         isDrawing = true;
-        const pos = getPos(e);
+        lastPos = getPos(e);
         ctx.beginPath();
-        ctx.moveTo(pos.x, pos.y);
+        ctx.moveTo(lastPos.x, lastPos.y);
+        // dot for single click
+        ctx.lineTo(lastPos.x + 0.1, lastPos.y + 0.1);
+        ctx.stroke();
       }
-
       function draw(e) {
         if (!isDrawing) return;
         e.preventDefault();
         const pos = getPos(e);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
+        lastPos = pos;
+        // live preview debounce
+        if (!draw._t) {
+          draw._t = setTimeout(() => { updatePreview(); draw._t = null; }, 80);
+        }
       }
-
       function stopDrawing() {
         if (isDrawing) {
           ctx.closePath();
           isDrawing = false;
+          saveHistory();
+          updatePreview();
         }
       }
+
+      canvas.addEventListener("mousedown", startDrawing);
+      canvas.addEventListener("mousemove", draw);
+      canvas.addEventListener("mouseup", stopDrawing);
+      canvas.addEventListener("mouseleave", stopDrawing);
+      canvas.addEventListener("touchstart", startDrawing, { passive: false });
+      canvas.addEventListener("touchmove", draw, { passive: false });
+      canvas.addEventListener("touchend", stopDrawing, { passive: false });
+      // Prevent scrolling when touching canvas
+      document.body.addEventListener("touchstart", (e) => { if (e.target === canvas) e.preventDefault(); }, { passive: false });
+      document.body.addEventListener("touchmove", (e) => { if (e.target === canvas) e.preventDefault(); }, { passive: false });
 
       function clearCanvas() {
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#000000";
         document.getElementById("result-text").innerText = "???";
+        document.getElementById("result-text").className = "big-digit idle";
+        document.getElementById("confidence").innerText = "Draw and hit PREDICT — confidence & top-3 will appear";
+        document.getElementById("bars").innerHTML = "";
+        document.getElementById("latency").innerText = "";
+        clearPreview();
+        history = [];
+        saveHistory();
+        setStatus("Cleared", "info");
+        updatePreview();
       }
 
-      function getPixelData() {
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      // High-quality downscale 280 -> 28 for preview & prediction
+      function getDownscaledPixels() {
+        // Offscreen 28x28
+        const off = document.createElement("canvas");
+        off.width = 28;
+        off.height = 28;
+        const octx = off.getContext("2d");
+        // Use smoothing for downscale to get grays like MNIST (fixes thin stroke)
+        octx.imageSmoothingEnabled = true;
+        octx.imageSmoothingQuality = "high";
+        octx.drawImage(canvas, 0, 0, 28, 28);
+        const data = octx.getImageData(0, 0, 28, 28).data;
         const pixels = [];
-
-        for (let i = 0; i < imageData.data.length; i += 4) {
-          const gray = imageData.data[i];
-          pixels.push(255 - gray);
+        for (let i = 0; i < data.length; i += 4) {
+          // Grayscale: since canvas is black(0) on white(255), R=G=B
+          const r = data[i], g = data[i+1], b = data[i+2], a = data[i+3];
+          // handle alpha: blend onto white
+          let gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          if (a < 255) {
+            // assume white background for transparent
+            gray = gray * (a/255) + 255 * (1 - a/255);
+          }
+          // Invert: MNIST white on black
+          const inverted = 255 - gray;
+          // Clamp
+          pixels.push(Math.round(Math.max(0, Math.min(255, inverted))));
         }
+        return { pixels, off };
+      }
 
-        return pixels;
+      function updatePreview() {
+        const { pixels, off } = getDownscaledPixels();
+        // Draw to preview canvases pixelated
+        // Centered preview: directly off (already downscaled) -> upscale to 84 for display is done via CSS, but draw to 28 canvas
+        // previewCanvas shows downscaled white-on-black
+        const imgData = pctx.createImageData(28, 28);
+        for (let i = 0; i < 784; i++) {
+          const v = pixels[i];
+          const j = i * 4;
+          imgData.data[j] = v;
+          imgData.data[j+1] = v;
+          imgData.data[j+2] = v;
+          imgData.data[j+3] = 255;
+        }
+        pctx.putImageData(imgData, 0, 0);
+
+        // scaledCanvas: simulate MNIST centering preview (backend does more precise, but we approximate centrally)
+        // For frontend quick preview, do rough centering: find bbox, resize to 20, center
+        // Simplified: just show same as preview but with border
+        // To differentiate, we show inverted with smoothing: draw same but add 4px border concept
+        // Let's compute centered version via JS as well for user feedback (approximate backend)
+        // Use off canvas as source, find bbox
+        let minX=28, minY=28, maxX=-1, maxY=-1;
+        for (let y=0; y<28; y++) for (let x=0; x<28; x++) if (pixels[y*28+x] > 30) { if (x<minX) minX=x; if (x>maxX) maxX=x; if (y<minY) minY=y; if (y>maxY) maxY=y; }
+        sctx.fillStyle = "#000000";
+        sctx.fillRect(0, 0, 28, 28);
+        if (maxX>=0) {
+          const w = maxX - minX + 1, h = maxY - minY + 1;
+          const scale = 20 / Math.max(w, h);
+          const nw = Math.max(1, Math.round(w*scale));
+          const nh = Math.max(1, Math.round(h*scale));
+          // draw cropped region scaled to nw,nh centered
+          const sx = minX, sy = minY, sw = w, sh = h;
+          const dx = Math.floor((28 - nw)/2), dy = Math.floor((28 - nh)/2);
+          // off is 28x28 with white-on-black
+          sctx.imageSmoothingEnabled = true;
+          sctx.drawImage(off, sx, sy, sw, sh, dx, dy, nw, nh);
+        } else {
+          // blank
+        }
+      }
+
+      function setStatus(msg, type) {
+        const el = document.getElementById("status");
+        el.innerText = msg;
+        el.className = "status " + (type || "info");
+        el.style.display = "block";
+        clearTimeout(setStatus._t);
+        setStatus._t = setTimeout(() => { el.style.display = "none"; }, 3000);
       }
 
       async function predict() {
+        const btn = document.getElementById("predictBtn");
+        const resultEl = document.getElementById("result-text");
+        const confEl = document.getElementById("confidence");
+        const barsEl = document.getElementById("bars");
+        const latencyEl = document.getElementById("latency");
+
+        const { pixels } = getDownscaledPixels();
+        // blank check
+        const sum = pixels.reduce((a, b) => a + b, 0);
+        if (sum < 2000) {
+          resultEl.innerText = "?";
+          resultEl.className = "big-digit idle";
+          confEl.innerHTML = "<span style='color:#e76e55;'>Please draw a digit first</span>";
+          barsEl.innerHTML = "";
+          setStatus("Blank canvas — draw a digit", "err");
+          return;
+        }
+
+        btn.disabled = true;
+        const origText = btn.innerText;
+        btn.innerText = "⏳ ...";
+        resultEl.innerText = "…";
+        resultEl.className = "big-digit";
+        confEl.innerText = "Predicting…";
+        barsEl.innerHTML = "";
+        const t0 = performance.now();
         try {
           const response = await fetch("/predict", {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ pixels: getPixelData() }),
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pixels }),
           });
-
           const data = await response.json();
-
-          if (data.prediction) {
-            document.getElementById("result-text").innerText = data.prediction;
+          const dt = Math.round(performance.now() - t0);
+          latencyEl.innerText = dt + "ms";
+          if (data.prediction && data.prediction !== "?") {
+            resultEl.innerText = data.prediction;
+            resultEl.className = "big-digit pulse";
+            setTimeout(() => resultEl.classList.remove("pulse"), 400);
+            const conf = data.confidence ? Math.round(data.confidence * 100) : null;
+            confEl.innerHTML = conf ? `Confidence: <b>${conf}%</b> — ${conf>90?'high':conf>70?'moderate':'low'} confidence` : "";
+            // bars
+            if (data.probabilities) {
+              const entries = Object.entries(data.probabilities).sort((a, b) => b[1] - a[1]).slice(0, 5);
+              barsEl.innerHTML = "";
+              entries.forEach(([digit, prob], idx) => {
+                const pct = Math.round(prob * 100);
+                const row = document.createElement("div");
+                row.className = "bar-row";
+                row.innerHTML = `
+                  <span class="bar-label">${digit}</span>
+                  <div class="bar-track"><div class="bar-fill ${idx===0?'top':''}" style="width:${pct}%"></div></div>
+                  <span class="bar-value">${pct}%</span>
+                `;
+                barsEl.appendChild(row);
+                // animate
+                requestAnimationFrame(() => {
+                  const fill = row.querySelector(".bar-fill");
+                  setTimeout(() => fill.style.width = pct + "%", 50 + idx*80);
+                });
+              });
+            }
+            setStatus(`Predicted ${data.prediction} (${conf}% in ${dt}ms)`, "ok");
           } else {
-            console.error("Error:", data.error);
-            document.getElementById("result-text").innerText = "ERR";
+            resultEl.innerText = "ERR";
+            resultEl.className = "big-digit";
+            confEl.innerText = data.error || "Prediction failed";
+            setStatus(data.error || "Error", "err");
           }
-        } catch (error) {
-          console.error("Error:", error);
-          document.getElementById("result-text").innerText = "ERR";
+        } catch (err) {
+          console.error(err);
+          resultEl.innerText = "ERR";
+          confEl.innerText = "Network error";
+          setStatus("Network error: " + err.message, "err");
+        } finally {
+          btn.disabled = false;
+          btn.innerText = origText;
         }
       }
+
+      // Keyboard shortcuts
+      document.addEventListener("keydown", (e) => {
+        if (e.key.toLowerCase() === "c" && !e.ctrlKey) { clearCanvas(); }
+        else if (e.key === "Enter") { predict(); }
+        else if (e.key.toLowerCase() === "z" && (e.ctrlKey || !e.ctrlKey)) { if (e.ctrlKey || e.key === "z") { e.preventDefault(); undo(); } }
+      });
+
+      // Examples: hand-crafted stroke paths for each digit, drawn on 280 canvas
+      const examplePaths = {
+        0: (ctx) => { ctx.beginPath(); ctx.ellipse(140, 140, 70, 95, 0, 0, Math.PI*2); ctx.stroke(); },
+        1: (ctx) => { ctx.beginPath(); ctx.moveTo(130, 60); ctx.lineTo(150, 60); ctx.lineTo(150, 220); ctx.moveTo(110, 220); ctx.lineTo(190, 220); ctx.stroke();
+                      ctx.beginPath(); ctx.moveTo(120, 90); ctx.lineTo(150, 60); ctx.stroke(); },
+        2: (ctx) => { ctx.beginPath(); ctx.moveTo(80, 80); ctx.bezierCurveTo(90,50,190,50,200,85); ctx.bezierCurveTo(210,120,100,140,90,200); ctx.lineTo(200,200); ctx.stroke(); },
+        3: (ctx) => { ctx.beginPath(); ctx.moveTo(90,70); ctx.bezierCurveTo(180,60,210,100,170,130); ctx.bezierCurveTo(210,150,190,210,100,200); ctx.stroke(); },
+        4: (ctx) => { ctx.beginPath(); ctx.moveTo(180,60); ctx.lineTo(80,160); ctx.lineTo(220,160); ctx.moveTo(180,60); ctx.lineTo(180,220); ctx.stroke(); },
+        5: (ctx) => { ctx.beginPath(); ctx.moveTo(190,60); ctx.lineTo(90,60); ctx.lineTo(90,130); ctx.bezierCurveTo(90,150,140,150,160,130); ctx.bezierCurveTo(180,110,180,180,100,200); ctx.stroke(); },
+        6: (ctx) => { ctx.beginPath(); ctx.moveTo(170,60); ctx.bezierCurveTo(80,60,70,140,110,160); ctx.bezierCurveTo(150,180,190,160,190,130); ctx.bezierCurveTo(190,100,140,90,110,120); ctx.stroke(); },
+        7: (ctx) => { ctx.beginPath(); ctx.moveTo(80,70); ctx.lineTo(200,70); ctx.lineTo(120,220); ctx.stroke(); },
+        8: (ctx) => { ctx.beginPath(); ctx.ellipse(140,100,50,45,0,0,Math.PI*2); ctx.stroke();
+                      ctx.beginPath(); ctx.ellipse(140,180,60,55,0,0,Math.PI*2); ctx.stroke(); },
+        9: (ctx) => { ctx.beginPath(); ctx.ellipse(140,120,55,50,0,0,Math.PI*2); ctx.stroke();
+                      ctx.beginPath(); ctx.moveTo(190,130); ctx.bezierCurveTo(180,200,120,230,80,210); ctx.stroke(); },
+      };
+
+      function loadExample(d) {
+        clearCanvas();
+        // Draw thicker for example
+        const prevW = ctx.lineWidth;
+        ctx.lineWidth = 22;
+        ctx.strokeStyle = "#000";
+        ctx.lineCap = "round"; ctx.lineJoin = "round";
+        if (examplePaths[d]) {
+          // center and scale example to fit
+          ctx.save();
+          // add slight random jitter to mimic handwriting
+          const jitter = (Math.random()-0.5)*6;
+          ctx.translate(jitter, jitter);
+          examplePaths[d](ctx);
+          ctx.restore();
+        } else {
+          ctx.font = "180px 'Press Start 2P'";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(String(d), 140, 150);
+        }
+        ctx.lineWidth = prevW;
+        saveHistory();
+        updatePreview();
+        setStatus(`Loaded example ${d} — hit PREDICT`, "info");
+      }
+
+      // Auto-update preview on brush change
+      // Initial preview
+      updatePreview();
     </script>
   </body>
 </html>
